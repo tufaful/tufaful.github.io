@@ -12,7 +12,7 @@
 A zero-backend, GitHub-synced portfolio built with **React**, **TypeScript**, **Vite**, and **Tailwind CSS**.  
 Fork or copy it to `<your-username>.github.io` and get a live, auto-updating portfolio with **zero code changes**.
 
-[Live Demo](https://tufaful.github.io/) · [Deploy Your Own](#deploy-your-own) · [Features](#features) · [Architecture](#architecture) · [Troubleshooting](#troubleshooting) · [Tech Stack](#tech-stack)
+[Live Demo](https://tufaful.github.io/) · [Deploy Your Own](#deploy-your-own) · [Features](#features) · [Troubleshooting](#troubleshooting) · [Tech Stack](#tech-stack)
 
 </div>
 
@@ -97,12 +97,6 @@ The active GitHub username is resolved in this priority order (`src/utils/github
 | Profile README tab says not found | Ensure `<your-username>/<your-username>` is public and has a `README.md` / `readme.md`, then click **Refresh (↻)**. |
 | Newly edited repo/description not showing | Click the **Refresh (↻)** button next to the theme toggle to bypass the 30-minute `localStorage` cache. |
 | Using a custom domain | Set it in **Settings → Pages → Custom domain** — `VITE_GITHUB_OWNER` is baked in at build time. |
-
----
-
-## Architecture
-
-[![Architecture diagram of tufaful/tufaful.github.io](https://gitdiagram.com/tufaful/tufaful.github.io/diagram.png)](https://gitdiagram.com/tufaful/tufaful.github.io?utm_source=readme&utm_medium=picture)
 
 ---
 
