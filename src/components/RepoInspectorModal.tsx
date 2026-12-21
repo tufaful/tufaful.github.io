@@ -150,6 +150,12 @@ export const RepoInspectorModal: React.FC<RepoInspectorModalProps> = ({
               <span className="font-mono">Updated {formatShortDate(repo.pushed_at)}</span>
             </div>
 
+            {Array.isArray(repo.topics) && repo.topics.length > 0 && (
+              <p className="w-full text-xs font-mono text-zinc-500 dark:text-zinc-400">
+                Topics: {repo.topics.slice(0, 6).join(' · ')}
+              </p>
+            )}
+
             <div className="flex flex-wrap items-center gap-2.5">
               {demoUrl && (
                 <a

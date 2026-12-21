@@ -17,7 +17,7 @@ import type {
 } from './types/github';
 import { fetchAllRepoLanguages, fetchPortfolioSnapshot, GITHUB_OWNER } from './utils/githubApi';
 import { filterEligibleRepos, formatActivityFeed, safeExternalUrl } from './utils/githubLogic';
-import { DEFAULT_SITE_URL } from './utils/githubOwner';
+import { DEFAULT_SITE_URL, IS_DEFAULT_OWNER } from './utils/githubOwner';
 
 const THEME_STORAGE_KEY = 'portfolio_theme_v1';
 const LEGACY_THEME_STORAGE_KEY = 'tufaful_portfolio_theme_v1';
@@ -224,20 +224,69 @@ export function App() {
 
   const displayName = snapshot?.profile?.name?.trim() || snapshot?.profile?.login || GITHUB_OWNER;
 
-  // Keep document title, canonical URL, OpenGraph & Twitter tags aligned with the active GitHub owner
+  // Keep document title, canonical URL, SEO tags, OpenGraph, Twitter & JSON-LD aligned with the active GitHub owner & repos
   useEffect(() => {
-    const title = `${displayName} — Developer Portfolio`;
+    const title = IS_DEFAULT_OWNER
+      ? `${displayName} — Full-Stack & Android Developer`
+      : `${displayName} — Developer Portfolio`;
     document.title = title;
     const desc =
       snapshot?.profile?.bio?.trim() ||
       `Engineering portfolio of ${displayName} synced dynamically from GitHub (${GITHUB_OWNER}).`;
     const canonicalUrl = safeExternalUrl(snapshot?.profile?.blog) || DEFAULT_SITE_URL;
+    const githubUrl =
+      safeExternalUrl(snapshot?.profile?.html_url) ||
+      `https://github.com/${encodeURIComponent(GITHUB_OWNER)}`;
+
+    const skillSet = new Set<string>();
+    const repoNames: string[] = [];
+    for (const repo of eligibleRepos) {
+      if (repo.name && repoNames.length < 10) {
+        repoNames.push(repo.name);
+      }
+      if (repo.language) {
+        skillSet.add(repo.language.trim());
+      }
+      if (Array.isArray(repo.topics)) {
+        for (const topic of repo.topics) {
+          const cleanTopic = topic.trim();
+          if (cleanTopic) {
+            skillSet.add(cleanTopic);
+          }
+        }
+      }
+    }
+
+    const defaultSkills = IS_DEFAULT_OWNER
+      ? [
+          'Full-Stack Web Development',
+          'Android App Development',
+          'Kotlin',
+          'React',
+          'TypeScript',
+          'Offline-First Software',
+          'Retail ERP',
+          'Point of Sale Systems',
+        ]
+      : ['Software Engineering', 'Open Source', 'Web Development', 'GitHub Projects'];
+
+    const knowsAbout = Array.from(
+      new Set([...skillSet, ...(skillSet.size > 0 ? [] : defaultSkills)])
+    ).slice(0, 20);
+
+    const keywordEntries = Array.from(
+      new Set([displayName, GITHUB_OWNER, ...knowsAbout.slice(0, 12), ...repoNames.slice(0, 6)])
+    );
+
     const setMeta = (selector: string, attr: 'content' | 'href', value: string) => {
       const el = document.querySelector(selector);
       if (el) el.setAttribute(attr, value);
     };
     setMeta('meta[name="description"]', 'content', desc);
+    setMeta('meta[name="author"]', 'content', displayName);
+    setMeta('meta[name="keywords"]', 'content', keywordEntries.join(', '));
     setMeta('link[rel="canonical"]', 'href', canonicalUrl);
+    setMeta('link[rel="me"]', 'href', githubUrl);
     setMeta('meta[property="og:site_name"]', 'content', displayName);
     setMeta('meta[property="og:title"]', 'content', title);
     setMeta('meta[property="og:description"]', 'content', desc);
@@ -245,7 +294,49 @@ export function App() {
     setMeta('meta[property="og:image:alt"]', 'content', title);
     setMeta('meta[name="twitter:title"]', 'content', title);
     setMeta('meta[name="twitter:description"]', 'content', desc);
-  }, [displayName, snapshot?.profile?.bio, snapshot?.profile?.blog]);
+
+    const jsonLdEl = document.getElementById('ld-json-profile');
+    if (jsonLdEl) {
+      const sameAs = Array.from(
+        new Set(
+          [githubUrl, safeExternalUrl(snapshot?.profile?.blog)].filter((u): u is string => Boolean(u))
+        )
+      );
+      const hasPart = eligibleRepos.slice(0, 10).map((repo) => ({
+        '@type': 'SoftwareSourceCode',
+        name: repo.name,
+        description: repo.description || `${repo.name} open-source repository by ${displayName}`,
+        codeRepository: repo.html_url,
+        ...(repo.language ? { programmingLanguage: repo.language } : {}),
+        ...(Array.isArray(repo.topics) && repo.topics.length > 0
+          ? { keywords: repo.topics.slice(0, 8).join(', ') }
+          : {}),
+      }));
+
+      jsonLdEl.textContent = JSON.stringify({
+        '@context': 'https://schema.org',
+        '@type': 'ProfilePage',
+        name: title,
+        url: canonicalUrl,
+        mainEntity: {
+          '@type': 'Person',
+          name: displayName,
+          alternateName: GITHUB_OWNER,
+          jobTitle: IS_DEFAULT_OWNER ? 'Full-Stack & Android Developer' : 'Software Developer',
+          url: canonicalUrl,
+          sameAs,
+          knowsAbout,
+        },
+        ...(hasPart.length > 0 ? { hasPart } : {}),
+      });
+    }
+  }, [
+    displayName,
+    eligibleRepos,
+    snapshot?.profile?.bio,
+    snapshot?.profile?.blog,
+    snapshot?.profile?.html_url,
+  ]);
 
   return (
     <div className="min-h-screen bg-zinc-50 text-zinc-900 transition-colors duration-200 dark:bg-zinc-950 dark:text-zinc-100">

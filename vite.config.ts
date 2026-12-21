@@ -39,7 +39,9 @@ export default defineConfig(() => {
           const title = `${safeOwner} — Developer Portfolio`;
           const desc = `Engineering portfolio of ${safeOwner} — shipped projects, documentation, releases, and source code synced from GitHub.`;
           const url = `https://${encodedOwner}.github.io/`;
+          const githubUrl = `https://github.com/${encodedOwner}`;
           const bannerUrl = `${url}src/assets/images/hero_developer_banner.webp`;
+          const keywords = `${safeOwner}, Developer Portfolio, Software Engineering, Open Source, GitHub Projects`;
           const jsonLd = JSON.stringify({
             '@context': 'https://schema.org',
             '@type': 'ProfilePage',
@@ -51,7 +53,13 @@ export default defineConfig(() => {
               alternateName: buildOwner,
               jobTitle: 'Software Developer',
               url,
-              sameAs: [`https://github.com/${encodedOwner}`],
+              sameAs: [githubUrl],
+              knowsAbout: [
+                'Software Engineering',
+                'Open Source',
+                'Web Development',
+                'GitHub Projects',
+              ],
             },
           });
 
@@ -62,8 +70,20 @@ export default defineConfig(() => {
               `<meta name="description" content="${desc}" />`
             )
             .replace(
+              /<meta\s+name="author"\s+content="[^"]*"\s*\/?>/,
+              `<meta name="author" content="${safeOwner}" />`
+            )
+            .replace(
+              /<meta\s+name="keywords"[\s\S]*?content="[^"]*"\s*\/?>/,
+              `<meta name="keywords" content="${keywords}" />`
+            )
+            .replace(
               /<link\s+rel="canonical"\s+href="[^"]*"\s*\/?>/,
               `<link rel="canonical" href="${url}" />`
+            )
+            .replace(
+              /<link\s+rel="me"\s+href="[^"]*"\s*\/?>/,
+              `<link rel="me" href="${githubUrl}" />`
             )
             .replace(
               /<meta\s+property="og:site_name"\s+content="[^"]*"\s*\/?>/,
