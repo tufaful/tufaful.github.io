@@ -64,7 +64,7 @@ Go live in under 2 minutes with **zero code edits**:
 
 > **Tips:**
 > - To display the **Profile README** tab, create a public repository named `<your-username>/<your-username>` containing a `README.md` (or `readme.md`).
-> - For **Google Search Console**, submit `https://<your-username>.github.io/sitemap.xml` — and on forks, replace `public/googlef8c85b2cab01a2c8.html` with your own verification file if using HTML-file verification.
+> - For **Google Search Console**, submit `https://<your-username>.github.io/sitemap.xml` — fork builds automatically exclude the original owner's verification file, so add your own HTML verification file under `public/` if needed.
 
 <details>
 <summary><strong>How Auto-Detection Works</strong></summary>
@@ -103,7 +103,7 @@ The active GitHub username is resolved in this priority order (`src/utils/github
 | Profile README tab says not found | Ensure `<your-username>/<your-username>` is public and has a `README.md` / `readme.md`, then click **Refresh (↻)**. |
 | Newly edited repo/description not showing | Click **Refresh (↻)** next to the theme toggle for an immediate live check, or wait for the daily 24-hour scheduled deploy. |
 | Using a custom domain | Set it in **Settings → Pages → Custom domain** — `VITE_GITHUB_OWNER` is baked in at build time. |
-| Google Search verification on a fork | Replace `public/googlef8c85b2cab01a2c8.html` with your own Search Console HTML file and submit `https://<your-username>.github.io/sitemap.xml`. |
+| Google Search verification on a fork | The original owner's verification file is excluded automatically on forks; add your own Search Console HTML file to `public/` and submit `https://<your-username>.github.io/sitemap.xml`. |
 
 ---
 

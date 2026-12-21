@@ -127,6 +127,9 @@ export default defineConfig(() => {
               fs.cpSync(srcAssets, distAssets, {recursive: true, force: true});
             }
             const effectiveOwner = buildOwner || 'tufaful';
+            if (effectiveOwner.toLowerCase() !== 'tufaful') {
+              fs.rmSync(path.join(distDir, 'googlef8c85b2cab01a2c8.html'), {force: true});
+            }
             const siteOrigin = `https://${encodeURIComponent(effectiveOwner)}.github.io`;
             const todayIso = new Date().toISOString().slice(0, 10);
             fs.writeFileSync(
