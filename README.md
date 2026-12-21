@@ -25,14 +25,14 @@ Fork or copy it to `<your-username>.github.io` and get a live, auto-updating por
 | **Zero-Config Forking** | Auto-detects `<username>` and adapts name, bio, email (if public), avatar initials, links, and SEO/OpenGraph tags. |
 | **Dynamic Bento Grid** | Displays all public non-fork, non-archived repositories (even with short or empty descriptions) in an adaptive grid. |
 | **Search, Filter & Sort** | Instant `Ctrl+K` / `⌘K` search, multi-language tabs (aggregated from GitHub language bytes), and sort by stars, updated date, or name. |
-| **Repository Inspector** | Hash-routed modal (`#/repo/<name>`) with **README**, **Releases & APKs** (sizes + downloads), and **Recent Commits** tabs. |
+| **Repository Inspector** | Hash-routed modal (`#/repo/<name>`) with **README**, **Releases** (sizes + downloads), and **Recent Commits** tabs. |
 | **Live Profile README** | Switch between Bento Grid and your `<username>/<username>` README (`README.md`, `readme.md`, `Readme.md`, `README.MD`, or API fallback). |
 | **Safe GFM Rendering** | Parses GitHub-Flavored Markdown with `marked` + `DOMPurify`, relative asset/link resolution, and GitHub-style heading anchors. |
 | **Activity Timeline** | Chronological feed of recent releases, new repositories, and code pushes (deduplicated per repo/type/day). |
-| **Zero-Limit `data.json`** | GitHub Actions pre-generates `dist/data.json` (profile, repos, languages, releases, commits & activity) every 6 hours so visitors avoid the 60/hr shared-IP API limit. |
+| **Zero-Limit `data.json`** | GitHub Actions pre-generates `dist/data.json` (profile, repos, languages, releases, commits & activity) every 24 hours so visitors avoid the 60/hr shared-IP API limit. |
 | **Caching & Fallback** | Prefers `data.json`, supports live **Refresh (↻)** + 30-minute `localStorage` cache, raw CDN README reads, and offline snapshot fallback. |
 | **Theme & Accessibility** | Dynamic System (`prefers-color-scheme`) / Light / Dark modes, responsive mobile drawer, keyboard navigation, and `prefers-reduced-motion` support. |
-| **README Auto-Updater** | Scheduled workflow (`.github/workflows/update-readme.yml`) refreshes `AUTO-PROJECTS`, `AUTO-ACTIVITY`, and `AUTO-UPDATED` markers every 6 hours. |
+| **README Auto-Updater** | Scheduled workflow (`.github/workflows/update-readme.yml`) refreshes `AUTO-PROJECTS`, `AUTO-ACTIVITY`, and `AUTO-UPDATED` markers every 24 hours. |
 
 ---
 
@@ -54,8 +54,8 @@ Go live in under 2 minutes with **zero code edits**:
 - Go to **Settings → Actions → General → Workflow permissions**, select **`Read and write permissions`**, and click **Save**.
 - Open the **Actions** tab *(if prompted, click **I understand my workflows, go ahead and enable them**)*.
 - Enable and run **both** workflows from the left sidebar:
-  1. **`Deploy Portfolio to GitHub Pages`** (`deploy.yml`) → **Run workflow** (`main`) — builds the site + fresh `data.json` and deploys automatically on pushes and every 6 hours.
-  2. **`Update Dynamic Profile README`** (`update-readme.yml`) → enable if disabled → **Run workflow** (`main`) — runs every 6 hours and safely skips if `README.md` has no `AUTO-PROJECTS` markers.
+  1. **`Deploy Portfolio to GitHub Pages`** (`deploy.yml`) → **Run workflow** (`main`) — builds the site + fresh `data.json` and deploys automatically on pushes and every 24 hours (`00:15 UTC`).
+  2. **`Update Dynamic Profile README`** (`update-readme.yml`) → enable if disabled → **Run workflow** (`main`) — runs every 24 hours (`00:00 UTC`) and safely skips if `README.md` has no `AUTO-PROJECTS` markers.
 
 ### Step 4 — Visit Your Live Portfolio
 - Once deployment turns green, open **`https://<your-username>.github.io/`**.
@@ -83,7 +83,7 @@ The active GitHub username is resolved in this priority order (`src/utils/github
 3. Builds `./dist` with `VITE_GITHUB_OWNER=${{ github.repository_owner }}` (rewriting static OpenGraph tags, generating `.nojekyll`, and splitting vendor bundles).
 4. Runs `scripts/generate-data.mjs` using the built-in `GITHUB_TOKEN` (1,000 req/hr limit) to write `./dist/data.json` with profile, repos, language maps, releases, commits, and recent activity (no extra commits to `main`).
 5. Configures, uploads, and deploys `./dist` using `actions/configure-pages@v6`, `actions/upload-pages-artifact@v5`, and `actions/deploy-pages@v5`.
-6. Re-runs automatically on every push to `main` and every 6 hours (`cron: '15 */6 * * *'`).
+6. Re-runs automatically on every push to `main` and every 24 hours (`cron: '15 0 * * *'`, ~6:15 AM BST).
 
 </details>
 
@@ -98,7 +98,7 @@ The active GitHub username is resolved in this priority order (`src/utils/github
 | `Update Dynamic Profile README` cannot push | In **Settings → Actions → General → Workflow permissions**, enable **`Read and write permissions`** and save. |
 | Pages option missing or 404 | Confirm the repository is **Public** (Free plan) and named `<your-username>.github.io`. |
 | Profile README tab says not found | Ensure `<your-username>/<your-username>` is public and has a `README.md` / `readme.md`, then click **Refresh (↻)**. |
-| Newly edited repo/description not showing | Click **Refresh (↻)** next to the theme toggle for an immediate live check, or wait for the 6-hour scheduled deploy. |
+| Newly edited repo/description not showing | Click **Refresh (↻)** next to the theme toggle for an immediate live check, or wait for the daily 24-hour scheduled deploy. |
 | Using a custom domain | Set it in **Settings → Pages → Custom domain** — `VITE_GITHUB_OWNER` is baked in at build time. |
 
 ---
@@ -119,7 +119,7 @@ The active GitHub username is resolved in this priority order (`src/utils/github
 .
 ├── .github/workflows/
 │   ├── deploy.yml                  # GitHub Pages pre-check, build & deploy
-│   └── update-readme.yml           # Scheduled (every 6h) README updater
+│   └── update-readme.yml           # Scheduled (every 24h) README updater
 ├── index.html                      # HTML shell, SEO/OpenGraph defaults & fonts
 ├── LICENSE                         # MIT License
 ├── metadata.json                   # App metadata
@@ -143,7 +143,7 @@ The active GitHub username is resolved in this priority order (`src/utils/github
     │   ├── HeroSection.tsx         # Dynamic hero synced with GitHub profile
     │   ├── ProjectBento.tsx        # Toolbar, language tabs, view switch & Bento grid
     │   ├── ProfileReadmeView.tsx   # Live rendered profile README view
-    │   ├── RepoInspectorModal.tsx  # Modal with README, Releases/APKs & Commits tabs
+    │   ├── RepoInspectorModal.tsx  # Modal with README, Releases & Commits tabs
     │   ├── ActivitySection.tsx     # Public GitHub activity timeline
     │   └── FooterSection.tsx       # Avatar/initials, contact links & footer
     ├── data/

@@ -220,8 +220,8 @@ export const RepoInspectorModal: React.FC<RepoInspectorModalProps> = ({
                   id: 'releases',
                   label:
                     details && (!details.rateLimited || details.releases.length > 0)
-                      ? `Releases & APKs (${details.releases.length})`
-                      : 'Releases & APKs',
+                      ? `Releases (${details.releases.length})`
+                      : 'Releases',
                 },
                 {
                   id: 'commits',
