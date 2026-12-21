@@ -224,7 +224,7 @@ export function App() {
 
   const displayName = snapshot?.profile?.name?.trim() || snapshot?.profile?.login || GITHUB_OWNER;
 
-  // Keep document title, description & OpenGraph tags aligned with the active GitHub owner/profile
+  // Keep document title, canonical URL, OpenGraph & Twitter tags aligned with the active GitHub owner
   useEffect(() => {
     const title = `${displayName} — Developer Portfolio`;
     document.title = title;
@@ -232,14 +232,19 @@ export function App() {
       snapshot?.profile?.bio?.trim() ||
       `Engineering portfolio of ${displayName} synced dynamically from GitHub (${GITHUB_OWNER}).`;
     const canonicalUrl = safeExternalUrl(snapshot?.profile?.blog) || DEFAULT_SITE_URL;
-    const metaDesc = document.querySelector('meta[name="description"]');
-    if (metaDesc) metaDesc.setAttribute('content', desc);
-    const ogTitle = document.querySelector('meta[property="og:title"]');
-    if (ogTitle) ogTitle.setAttribute('content', title);
-    const ogDesc = document.querySelector('meta[property="og:description"]');
-    if (ogDesc) ogDesc.setAttribute('content', desc);
-    const ogUrl = document.querySelector('meta[property="og:url"]');
-    if (ogUrl) ogUrl.setAttribute('content', canonicalUrl);
+    const setMeta = (selector: string, attr: 'content' | 'href', value: string) => {
+      const el = document.querySelector(selector);
+      if (el) el.setAttribute(attr, value);
+    };
+    setMeta('meta[name="description"]', 'content', desc);
+    setMeta('link[rel="canonical"]', 'href', canonicalUrl);
+    setMeta('meta[property="og:site_name"]', 'content', displayName);
+    setMeta('meta[property="og:title"]', 'content', title);
+    setMeta('meta[property="og:description"]', 'content', desc);
+    setMeta('meta[property="og:url"]', 'content', canonicalUrl);
+    setMeta('meta[property="og:image:alt"]', 'content', title);
+    setMeta('meta[name="twitter:title"]', 'content', title);
+    setMeta('meta[name="twitter:description"]', 'content', desc);
   }, [displayName, snapshot?.profile?.bio, snapshot?.profile?.blog]);
 
   return (

@@ -22,7 +22,8 @@ Fork or copy it to `<your-username>.github.io` and get a live, auto-updating por
 
 | Feature | What It Does |
 | --- | --- |
-| **Zero-Config Forking** | Auto-detects `<username>` and adapts name, bio, email (if public), avatar initials, links, and SEO/OpenGraph tags. |
+| **Zero-Config Forking** | Auto-detects `<username>` and adapts name, bio, email (if public), avatar initials, links, and site metadata. |
+| **SEO & Search Indexing** | Auto-generates owner-scoped `robots.txt`, `sitemap.xml`, canonical links, OpenGraph/Twitter share cards, and Schema.org JSON-LD. |
 | **Dynamic Bento Grid** | Displays all public non-fork, non-archived repositories (even with short or empty descriptions) in an adaptive grid. |
 | **Search, Filter & Sort** | Instant `Ctrl+K` / `⌘K` search, multi-language tabs (aggregated from GitHub language bytes), and sort by stars, updated date, or name. |
 | **Repository Inspector** | Hash-routed modal (`#/repo/<name>`) with **README**, **Releases** (sizes + downloads), and **Recent Commits** tabs. |
@@ -59,9 +60,11 @@ Go live in under 2 minutes with **zero code edits**:
 
 ### Step 4 — Visit Your Live Portfolio
 - Once deployment turns green, open **`https://<your-username>.github.io/`**.
-- Your profile, repositories, activity, profile README, and OpenGraph metadata are all configured automatically.
+- Your profile, repositories, activity, profile README, social share cards, `robots.txt`, `sitemap.xml`, and Schema.org metadata are all configured automatically.
 
-> **Tip:** To display the **Profile README** tab, create a public repository named `<your-username>/<your-username>` containing a `README.md` (or `readme.md`).
+> **Tips:**
+> - To display the **Profile README** tab, create a public repository named `<your-username>/<your-username>` containing a `README.md` (or `readme.md`).
+> - For **Google Search Console**, submit `https://<your-username>.github.io/sitemap.xml` — and on forks, replace `public/googlef8c85b2cab01a2c8.html` with your own verification file if using HTML-file verification.
 
 <details>
 <summary><strong>How Auto-Detection Works</strong></summary>
@@ -80,7 +83,7 @@ The active GitHub username is resolved in this priority order (`src/utils/github
 
 1. Verifies GitHub Pages is enabled with **Source: `GitHub Actions`** (fails fast with a direct Settings link if not).
 2. Checks out the repository and installs dependencies via `npm install --legacy-peer-deps` on Node.js 22.
-3. Builds `./dist` with `VITE_GITHUB_OWNER=${{ github.repository_owner }}` (rewriting static OpenGraph tags, generating `.nojekyll`, and splitting vendor bundles).
+3. Builds `./dist` with `VITE_GITHUB_OWNER=${{ github.repository_owner }}` (rewriting OpenGraph, Twitter, canonical, and JSON-LD metadata, generating `.nojekyll`, owner-scoped `robots.txt` + `sitemap.xml`, and splitting vendor bundles).
 4. Runs `scripts/generate-data.mjs` using the built-in `GITHUB_TOKEN` (1,000 req/hr limit) to write `./dist/data.json` with profile, repos, language maps, releases, commits, and recent activity (no extra commits to `main`).
 5. Configures, uploads, and deploys `./dist` using `actions/configure-pages@v6`, `actions/upload-pages-artifact@v5`, and `actions/deploy-pages@v5`.
 6. Re-runs automatically on every push to `main` and every 24 hours (`cron: '15 0 * * *'`, ~6:15 AM BST).
@@ -100,6 +103,7 @@ The active GitHub username is resolved in this priority order (`src/utils/github
 | Profile README tab says not found | Ensure `<your-username>/<your-username>` is public and has a `README.md` / `readme.md`, then click **Refresh (↻)**. |
 | Newly edited repo/description not showing | Click **Refresh (↻)** next to the theme toggle for an immediate live check, or wait for the daily 24-hour scheduled deploy. |
 | Using a custom domain | Set it in **Settings → Pages → Custom domain** — `VITE_GITHUB_OWNER` is baked in at build time. |
+| Google Search verification on a fork | Replace `public/googlef8c85b2cab01a2c8.html` with your own Search Console HTML file and submit `https://<your-username>.github.io/sitemap.xml`. |
 
 ---
 
@@ -120,12 +124,16 @@ The active GitHub username is resolved in this priority order (`src/utils/github
 ├── .github/workflows/
 │   ├── deploy.yml                  # GitHub Pages pre-check, build & deploy
 │   └── update-readme.yml           # Scheduled (every 24h) README updater
-├── index.html                      # HTML shell, SEO/OpenGraph defaults & fonts
+├── index.html                      # HTML shell, SEO/OpenGraph/JSON-LD defaults, theme init & fonts
 ├── LICENSE                         # MIT License
 ├── metadata.json                   # App metadata
 ├── package.json                    # Dependencies & scripts
 ├── tsconfig.json                   # TypeScript config
-├── vite.config.ts                  # Vite config, fork meta rewrite, .nojekyll & code splitting
+├── vite.config.ts                  # Vite config, fork SEO/sitemap/robots generation & .nojekyll
+├── public/
+│   ├── robots.txt                  # Search engine crawl rules + sitemap pointer
+│   ├── sitemap.xml                 # Sitemap for search indexing (auto-scoped on build)
+│   └── googlef8c85b2cab01a2c8.html # Google Search Console site verification file
 ├── scripts/
 │   ├── generate-data.mjs           # CLI generator writing build-time dist/data.json
 │   ├── generate-data-core.mjs      # Field trimming, filtering & concurrency helpers
@@ -137,7 +145,7 @@ The active GitHub username is resolved in this priority order (`src/utils/github
     ├── main.tsx                    # React entry point
     ├── App.tsx                     # State, theme sync, hash routing, meta sync & ⌘K shortcut
     ├── index.css                   # Tailwind v4 tokens & .readme-prose styles
-    ├── assets/images/              # Hero studio image
+    ├── assets/images/              # Responsive 3:1 panoramic hero banner (WebP)
     ├── components/
     │   ├── TopBar.tsx              # Header, nav links & mobile drawer
     │   ├── HeroSection.tsx         # Dynamic hero synced with GitHub profile

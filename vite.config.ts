@@ -27,7 +27,7 @@ export default defineConfig(() => {
     plugins: [
       react(),
       tailwindcss(),
-      // Rewrite static SEO / OpenGraph metadata in index.html when built for a forked owner.
+      // Rewrite static SEO / OpenGraph / JSON-LD metadata in index.html when built for a forked owner.
       {
         name: 'dynamic-owner-meta',
         transformIndexHtml(html: string): string {
@@ -35,14 +35,39 @@ export default defineConfig(() => {
             return html;
           }
           const safeOwner = escapeHtmlAttr(buildOwner);
+          const encodedOwner = encodeURIComponent(buildOwner);
           const title = `${safeOwner} — Developer Portfolio`;
           const desc = `Engineering portfolio of ${safeOwner} — shipped projects, documentation, releases, and source code synced from GitHub.`;
-          const url = `https://${encodeURIComponent(buildOwner)}.github.io`;
+          const url = `https://${encodedOwner}.github.io/`;
+          const bannerUrl = `${url}src/assets/images/hero_developer_banner.webp`;
+          const jsonLd = JSON.stringify({
+            '@context': 'https://schema.org',
+            '@type': 'ProfilePage',
+            name: `${buildOwner} — Developer Portfolio`,
+            url,
+            mainEntity: {
+              '@type': 'Person',
+              name: buildOwner,
+              alternateName: buildOwner,
+              jobTitle: 'Software Developer',
+              url,
+              sameAs: [`https://github.com/${encodedOwner}`],
+            },
+          });
+
           return html
             .replace(/<title>[\s\S]*?<\/title>/, `<title>${title}</title>`)
             .replace(
               /<meta\s+name="description"\s+content="[^"]*"\s*\/?>/,
               `<meta name="description" content="${desc}" />`
+            )
+            .replace(
+              /<link\s+rel="canonical"\s+href="[^"]*"\s*\/?>/,
+              `<link rel="canonical" href="${url}" />`
+            )
+            .replace(
+              /<meta\s+property="og:site_name"\s+content="[^"]*"\s*\/?>/,
+              `<meta property="og:site_name" content="${safeOwner}" />`
             )
             .replace(
               /<meta\s+property="og:title"\s+content="[^"]*"\s*\/?>/,
@@ -55,12 +80,36 @@ export default defineConfig(() => {
             .replace(
               /<meta\s+property="og:url"\s+content="[^"]*"\s*\/?>/,
               `<meta property="og:url" content="${url}" />`
+            )
+            .replace(
+              /<meta\s+property="og:image"\s+content="[^"]*"\s*\/?>/,
+              `<meta property="og:image" content="${bannerUrl}" />`
+            )
+            .replace(
+              /<meta\s+property="og:image:alt"\s+content="[^"]*"\s*\/?>/,
+              `<meta property="og:image:alt" content="${title}" />`
+            )
+            .replace(
+              /<meta\s+name="twitter:title"\s+content="[^"]*"\s*\/?>/,
+              `<meta name="twitter:title" content="${title}" />`
+            )
+            .replace(
+              /<meta\s+name="twitter:description"\s+content="[^"]*"\s*\/?>/,
+              `<meta name="twitter:description" content="${desc}" />`
+            )
+            .replace(
+              /<meta\s+name="twitter:image"\s+content="[^"]*"\s*\/?>/,
+              `<meta name="twitter:image" content="${bannerUrl}" />`
+            )
+            .replace(
+              /<script type="application\/ld\+json" id="ld-json-profile">[\s\S]*?<\/script>/,
+              `<script type="application/ld+json" id="ld-json-profile">${jsonLd}</script>`
             );
         },
       },
       // Copies src/assets into dist/ so relative URLs like
       // "./src/assets/images/..." (e.g. generate_image output) still resolve
-      // in production builds, and disables Jekyll on GitHub Pages. Do not remove.
+      // in production builds, disables Jekyll on GitHub Pages, and writes fresh sitemap/robots.
       {
         name: 'copy-unbundled-src-assets',
         apply: 'build',
@@ -77,6 +126,17 @@ export default defineConfig(() => {
             if (fs.existsSync(srcAssets)) {
               fs.cpSync(srcAssets, distAssets, {recursive: true, force: true});
             }
+            const effectiveOwner = buildOwner || 'tufaful';
+            const siteOrigin = `https://${encodeURIComponent(effectiveOwner)}.github.io`;
+            const todayIso = new Date().toISOString().slice(0, 10);
+            fs.writeFileSync(
+              path.join(distDir, 'robots.txt'),
+              `User-agent: *\nAllow: /\n\nSitemap: ${siteOrigin}/sitemap.xml\n`
+            );
+            fs.writeFileSync(
+              path.join(distDir, 'sitemap.xml'),
+              `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n  <url>\n    <loc>${siteOrigin}/</loc>\n    <lastmod>${todayIso}</lastmod>\n    <changefreq>daily</changefreq>\n    <priority>1.0</priority>\n  </url>\n</urlset>\n`
+            );
           }
         },
       },
