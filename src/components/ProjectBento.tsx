@@ -100,10 +100,24 @@ export const ProjectBento: React.FC<ProjectBentoProps> = ({
   }, [repos, searchQuery, selectedLanguage, repoLanguageMaps, sortMode]);
 
   const lastSyncedLabel = fetchedAt
-    ? new Date(fetchedAt).toLocaleTimeString('en-US', {
-        hour: '2-digit',
-        minute: '2-digit',
-      })
+    ? (() => {
+        const d = new Date(fetchedAt);
+        const now = new Date();
+        const sameDay =
+          d.getFullYear() === now.getFullYear() &&
+          d.getMonth() === now.getMonth() &&
+          d.getDate() === now.getDate();
+        if (sameDay) {
+          return d.toLocaleTimeString('en-US', {
+            hour: '2-digit',
+            minute: '2-digit',
+          });
+        }
+        return d.toLocaleDateString('en-US', {
+          month: 'short',
+          day: 'numeric',
+        });
+      })()
     : null;
 
   const resetMins =
@@ -112,10 +126,13 @@ export const ProjectBento: React.FC<ProjectBentoProps> = ({
       : null;
 
   const statusText = (() => {
-    if (rateLimited && (stale || source !== 'live')) {
+    if (rateLimited && (stale || (source !== 'live' && source !== 'static'))) {
       return resetMins
         ? `Snapshot · API limit resets in ~${resetMins}m`
         : 'Snapshot · GitHub API rate-limited';
+    }
+    if (source === 'static') {
+      return lastSyncedLabel ? `Synced · ${lastSyncedLabel}` : 'Synced';
     }
     if (source === 'snapshot') {
       return lastSyncedLabel ? `Snapshot · ${lastSyncedLabel}` : 'Snapshot';

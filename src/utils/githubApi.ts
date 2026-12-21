@@ -9,6 +9,8 @@ import type {
   RepoDetailData,
   RepoLanguageMaps,
   SnapshotResult,
+  StaticPortfolioData,
+  StaticRepoDetail,
 } from '../types/github';
 import { FALLBACK_SNAPSHOT } from '../data/fallbackSnapshot';
 import { computeLanguageBreakdown } from './githubLogic';
@@ -27,6 +29,54 @@ const API_HEADERS: HeadersInit = {
 
 const memoryDetailCache = new Map<string, { data: RepoDetailData; cachedAt: number }>();
 let memoryAllLangsCache: { repoLanguageMaps: RepoLanguageMaps; fetchedAt: number } | null = null;
+let staticDataPromise: Promise<StaticPortfolioData | null> | null = null;
+let staticDataResolved: StaticPortfolioData | null = null;
+let preferLiveUntil = 0;
+
+function findRecordEntry<T>(record: Record<string, T> | undefined, repoName: string): T | undefined {
+  if (!record) return undefined;
+  if (Object.prototype.hasOwnProperty.call(record, repoName)) {
+    return record[repoName];
+  }
+  const lower = repoName.toLowerCase();
+  const matchedKey = Object.keys(record).find((key) => key.toLowerCase() === lower);
+  return matchedKey ? record[matchedKey] : undefined;
+}
+
+function isValidStaticData(payload: unknown): payload is StaticPortfolioData {
+  if (!payload || typeof payload !== 'object') return false;
+  const candidate = payload as Partial<StaticPortfolioData>;
+  if (typeof candidate.owner !== 'string') return false;
+  if (candidate.owner.toLowerCase() !== GITHUB_OWNER.toLowerCase()) return false;
+  if (typeof candidate.generatedAt !== 'number' || !Number.isFinite(candidate.generatedAt)) {
+    return false;
+  }
+  if (!candidate.profile || typeof candidate.profile !== 'object') return false;
+  if (!Array.isArray(candidate.repos)) return false;
+  if (!Array.isArray(candidate.events)) return false;
+  return true;
+}
+
+export async function loadStaticPortfolioData(): Promise<StaticPortfolioData | null> {
+  if (staticDataPromise) return staticDataPromise;
+
+  staticDataPromise = (async () => {
+    try {
+      const response = await fetch('./data.json', { cache: 'no-cache' });
+      if (!response.ok) return null;
+      const contentType = response.headers.get('content-type') || '';
+      if (!contentType.includes('json')) return null;
+      const payload = (await response.json().catch(() => null)) as unknown;
+      if (!isValidStaticData(payload)) return null;
+      staticDataResolved = payload;
+      return payload;
+    } catch {
+      return null;
+    }
+  })();
+
+  return staticDataPromise;
+}
 
 function readCache(): PortfolioSnapshot | null {
   try {
@@ -90,19 +140,58 @@ function parseRateLimitInfo(response: Response | null): { limited: boolean; rese
   };
 }
 
+function buildStaticSnapshot(data: StaticPortfolioData): PortfolioSnapshot {
+  return {
+    profile: data.profile,
+    repos: data.repos,
+    events: data.events,
+    fetchedAt: data.generatedAt,
+  };
+}
+
 export async function fetchPortfolioSnapshot(
   options: { force?: boolean } = {}
 ): Promise<SnapshotResult> {
   const cached = readCache();
-  if (!options.force && cached && Date.now() - cached.fetchedAt < CACHE_TTL_MS) {
-    return {
-      data: cached,
-      fromCache: true,
-      stale: false,
-      source: 'cache',
-      rateLimited: false,
-      resetAt: null,
-    };
+  const staticData = await loadStaticPortfolioData();
+
+  if (!options.force) {
+    if (staticData) {
+      if (
+        cached &&
+        cached.fetchedAt > staticData.generatedAt &&
+        Date.now() - cached.fetchedAt < CACHE_TTL_MS
+      ) {
+        preferLiveUntil = cached.fetchedAt + CACHE_TTL_MS;
+        return {
+          data: cached,
+          fromCache: true,
+          stale: false,
+          source: 'cache',
+          rateLimited: false,
+          resetAt: null,
+        };
+      }
+      return {
+        data: buildStaticSnapshot(staticData),
+        fromCache: false,
+        stale: false,
+        source: 'static',
+        rateLimited: false,
+        resetAt: null,
+      };
+    }
+
+    if (cached && Date.now() - cached.fetchedAt < CACHE_TTL_MS) {
+      return {
+        data: cached,
+        fromCache: true,
+        stale: false,
+        source: 'cache',
+        rateLimited: false,
+        resetAt: null,
+      };
+    }
   }
 
   let profileRes: Response | null = null;
@@ -133,8 +222,13 @@ export async function fetchPortfolioSnapshot(
   const rateLimited = profileLimit.limited || reposLimit.limited || eventsLimit.limited;
   const resetAt = reposLimit.resetAt || profileLimit.resetAt || eventsLimit.resetAt || null;
 
+  const staticSnapshot = staticData ? buildStaticSnapshot(staticData) : null;
   const baseFallback: PortfolioSnapshot =
-    cached ||
+    (cached && staticSnapshot
+      ? cached.fetchedAt >= staticSnapshot.fetchedAt
+        ? cached
+        : staticSnapshot
+      : cached || staticSnapshot) ||
     (IS_DEFAULT_OWNER
       ? FALLBACK_SNAPSHOT
       : {
@@ -182,6 +276,7 @@ export async function fetchPortfolioSnapshot(
       fetchedAt: Date.now(),
     };
     writeCache(snapshot);
+    preferLiveUntil = snapshot.fetchedAt + CACHE_TTL_MS;
     return {
       data: snapshot,
       fromCache: false,
@@ -205,18 +300,24 @@ export async function fetchPortfolioSnapshot(
       data: snapshot,
       fromCache: !repos,
       stale: !repos,
-      source: cached ? 'cache' : 'snapshot',
+      source: cached ? 'cache' : staticData ? 'static' : 'snapshot',
       rateLimited,
       resetAt,
     };
   }
 
-  // Zero live responses (e.g., HTTP 403 rate limit or offline) — seamless cache or snapshot fallback
+  // Zero live responses (e.g., HTTP 403 rate limit or offline) — seamless static/cache fallback
+  const fallbackSource =
+    cached && (!staticSnapshot || cached.fetchedAt >= staticSnapshot.fetchedAt)
+      ? 'cache'
+      : staticSnapshot
+        ? 'static'
+        : 'snapshot';
   return {
     data: baseFallback,
-    fromCache: true,
-    stale: true,
-    source: cached ? 'cache' : 'snapshot',
+    fromCache: fallbackSource === 'cache',
+    stale: fallbackSource !== 'static',
+    source: fallbackSource,
     rateLimited,
     resetAt,
   };
@@ -352,6 +453,33 @@ export async function fetchAllRepoLanguages(
     };
   }
 
+  const staticData = staticDataResolved || (await loadStaticPortfolioData());
+  const staticLangMaps = staticData?.repoLanguages || {};
+  const staticDetails = staticData?.repoDetails || {};
+
+  // Use build-time data.json language maps directly with zero GitHub API calls
+  if (!options.force && staticData && Object.keys(staticLangMaps).length > 0) {
+    const allCoveredByStatic = repos.every(
+      (repo) =>
+        Boolean(findRecordEntry(staticLangMaps, repo.name)) ||
+        Boolean(findRecordEntry(staticDetails, repo.name))
+    );
+    if (allCoveredByStatic || options.skipNetwork) {
+      const mergedStatic: RepoLanguageMaps = { ...staticLangMaps };
+      for (const repo of repos) {
+        const match = findRecordEntry(staticLangMaps, repo.name);
+        if (match) mergedStatic[repo.name] = match;
+      }
+      return {
+        repoLanguageMaps: mergedStatic,
+        source: 'live',
+        rateLimited: false,
+        resetAt: null,
+        fetchedAt: staticData.generatedAt,
+      };
+    }
+  }
+
   const cached = readAllLanguagesCache();
   const hasEveryRepo = repos.every((repo) => Boolean(cached?.repoLanguageMaps[repo.name]));
   if (!options.force && cached && hasEveryRepo && Date.now() - cached.fetchedAt < CACHE_TTL_MS) {
@@ -365,6 +493,7 @@ export async function fetchAllRepoLanguages(
   }
 
   const merged: RepoLanguageMaps = {
+    ...staticLangMaps,
     ...(cached?.repoLanguageMaps || {}),
     ...extractSeedMapsFromDetailCache(repos),
   };
@@ -373,10 +502,10 @@ export async function fetchAllRepoLanguages(
     if (Object.keys(merged).length > 0) {
       return {
         repoLanguageMaps: merged,
-        source: 'cache',
-        rateLimited: true,
+        source: staticData ? 'live' : 'cache',
+        rateLimited: !staticData,
         resetAt: null,
-        fetchedAt: cached?.fetchedAt || Date.now(),
+        fetchedAt: cached?.fetchedAt || staticData?.generatedAt || Date.now(),
       };
     }
     return {
@@ -390,7 +519,11 @@ export async function fetchAllRepoLanguages(
 
   const reposToFetch = options.force
     ? repos
-    : repos.filter((repo) => !merged[repo.name] || Object.keys(merged[repo.name]).length === 0);
+    : repos.filter(
+        (repo) =>
+          (!merged[repo.name] || Object.keys(merged[repo.name]).length === 0) &&
+          !findRecordEntry(staticDetails, repo.name)
+      );
 
   let rateLimited = false;
   let resetAt: number | null = null;
@@ -434,9 +567,9 @@ export async function fetchAllRepoLanguages(
     return {
       repoLanguageMaps: merged,
       source: fetchedAny ? 'live' : 'cache',
-      rateLimited,
-      resetAt,
-      fetchedAt: fetchedAny ? Date.now() : cached?.fetchedAt || Date.now(),
+      rateLimited: staticData ? false : rateLimited,
+      resetAt: staticData ? null : resetAt,
+      fetchedAt: fetchedAny ? Date.now() : cached?.fetchedAt || staticData?.generatedAt || Date.now(),
     };
   }
 
@@ -453,15 +586,56 @@ export async function fetchRepoDetails(
   repo: GitHubRepo,
   prefetchedLanguageMap?: Record<string, number>
 ): Promise<RepoDetailData> {
+  const staticData = staticDataResolved || (await loadStaticPortfolioData());
+  const staticDetail: StaticRepoDetail | undefined = findRecordEntry(
+    staticData?.repoDetails,
+    repo.name
+  );
+  const staticLangs = findRecordEntry(staticData?.repoLanguages, repo.name);
+
   const cached = readDetailCache(repo.name);
-  if (cached && Date.now() - cached.cachedAt < DETAIL_CACHE_TTL_MS && !cached.data.rateLimited) {
+  const isLivePreferred = Date.now() < preferLiveUntil;
+
+  // Return cached live details if fresh and non-rate-limited
+  if (
+    cached &&
+    Date.now() - cached.cachedAt < DETAIL_CACHE_TTL_MS &&
+    !cached.data.rateLimited &&
+    (!staticData || cached.cachedAt >= staticData.generatedAt)
+  ) {
     return cached.data;
+  }
+
+  const effectivePrefetchedLangs =
+    prefetchedLanguageMap && Object.keys(prefetchedLanguageMap).length > 0
+      ? prefetchedLanguageMap
+      : staticLangs;
+
+  // Zero-API-limit fast path: README loads live via raw.githubusercontent.com;
+  // releases, commits, and languages come straight from dist/data.json.
+  if (staticDetail && !isLivePreferred) {
+    const readmeResult = await fetchRepoReadmeWithMeta(repo.name, repo.default_branch || 'main');
+    const computedLanguages =
+      effectivePrefetchedLangs && Object.keys(effectivePrefetchedLangs).length > 0
+        ? computeLanguageBreakdown(effectivePrefetchedLangs)
+        : cached?.data.languages || [];
+
+    return {
+      readmeMarkdown: readmeResult.content ?? cached?.data.readmeMarkdown ?? null,
+      readmeBranch: readmeResult.branch,
+      releases: Array.isArray(staticDetail.releases) ? staticDetail.releases : [],
+      commits: Array.isArray(staticDetail.commits) ? staticDetail.commits : [],
+      languages: computedLanguages,
+      rateLimited: false,
+      resetAt: null,
+    };
   }
 
   const encodedOwner = encodeURIComponent(GITHUB_OWNER);
   const encodedRepo = encodeURIComponent(repo.name);
-  const hasPrefetchedLangs =
-    prefetchedLanguageMap && Object.keys(prefetchedLanguageMap).length > 0;
+  const hasPrefetchedLangs = Boolean(
+    effectivePrefetchedLangs && Object.keys(effectivePrefetchedLangs).length > 0
+  );
 
   // raw.githubusercontent.com has NO 60/hr API rate limit — always try README live!
   const [readmeResult, releasesRes, commitsRes, languagesRes] = await Promise.all([
@@ -482,19 +656,24 @@ export async function fetchRepoDetails(
   const relLimit = parseRateLimitInfo(releasesRes);
   const comLimit = parseRateLimitInfo(commitsRes);
   const langLimit = parseRateLimitInfo(languagesRes);
-  const rateLimited = relLimit.limited || comLimit.limited || langLimit.limited;
+  const rawRateLimited = relLimit.limited || comLimit.limited || langLimit.limited;
   const resetAt = relLimit.resetAt || comLimit.resetAt || langLimit.resetAt || null;
 
-  const releases: GitHubRelease[] =
-    releasesRes && releasesRes.ok
-      ? ((await releasesRes.json().catch(() => [])) as GitHubRelease[])
-      : cached?.data.releases || [];
-  const commits: GitHubCommit[] =
-    commitsRes && commitsRes.ok
-      ? ((await commitsRes.json().catch(() => [])) as GitHubCommit[])
-      : cached?.data.commits || [];
+  const releasesOk = Boolean(releasesRes && releasesRes.ok);
+  const commitsOk = Boolean(commitsRes && commitsRes.ok);
+
+  const releases: GitHubRelease[] = releasesOk
+    ? ((await releasesRes!.json().catch(() => [])) as GitHubRelease[])
+    : cached?.data.releases.length
+      ? cached.data.releases
+      : staticDetail?.releases || [];
+  const commits: GitHubCommit[] = commitsOk
+    ? ((await commitsRes!.json().catch(() => [])) as GitHubCommit[])
+    : cached?.data.commits.length
+      ? cached.data.commits
+      : staticDetail?.commits || [];
   const rawLanguages: Record<string, number> = hasPrefetchedLangs
-    ? prefetchedLanguageMap
+    ? effectivePrefetchedLangs!
     : languagesRes && languagesRes.ok
       ? ((await languagesRes.json().catch(() => ({}))) as Record<string, number>)
       : {};
@@ -504,17 +683,20 @@ export async function fetchRepoDetails(
       ? computeLanguageBreakdown(rawLanguages)
       : cached?.data.languages || [];
 
+  // Hide rate-limit error banner when static data.json gracefully supplied releases & commits
+  const effectiveRateLimited = staticDetail ? false : rawRateLimited;
+
   const detailData: RepoDetailData = {
     readmeMarkdown: readmeResult.content ?? cached?.data.readmeMarkdown ?? null,
     readmeBranch: readmeResult.branch,
     releases: Array.isArray(releases) ? releases : [],
     commits: Array.isArray(commits) ? commits : [],
     languages: computedLanguages,
-    rateLimited,
-    resetAt,
+    rateLimited: effectiveRateLimited,
+    resetAt: effectiveRateLimited ? resetAt : null,
   };
 
-  if (!rateLimited) {
+  if (!rawRateLimited && releasesOk && commitsOk) {
     writeDetailCache(repo.name, detailData);
   }
 

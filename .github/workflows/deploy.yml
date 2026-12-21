@@ -3,6 +3,8 @@ name: Deploy Portfolio to GitHub Pages
 on:
   push:
     branches: ['main']
+  schedule:
+    - cron: '15 */6 * * *'
   workflow_dispatch:
 
 permissions:
@@ -65,6 +67,13 @@ jobs:
         env:
           VITE_GITHUB_OWNER: ${{ github.repository_owner }}
         run: npm run build
+
+      - name: Generate static data.json snapshot
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITHUB_OWNER: ${{ github.repository_owner }}
+          DATA_OUTPUT_PATH: dist/data.json
+        run: node scripts/generate-data.mjs --allow-failure
 
       - name: Setup GitHub Pages
         uses: actions/configure-pages@v6

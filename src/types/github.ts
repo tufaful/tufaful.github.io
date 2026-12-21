@@ -123,7 +123,22 @@ export interface PortfolioSnapshot {
   fetchedAt: number;
 }
 
-export type SnapshotSource = 'live' | 'cache' | 'snapshot';
+export interface StaticRepoDetail {
+  releases: GitHubRelease[];
+  commits: GitHubCommit[];
+}
+
+export interface StaticPortfolioData {
+  owner: string;
+  generatedAt: number;
+  profile: GitHubProfile;
+  repos: GitHubRepo[];
+  events: GitHubEvent[];
+  repoLanguages: RepoLanguageMaps;
+  repoDetails: Record<string, StaticRepoDetail>;
+}
+
+export type SnapshotSource = 'live' | 'static' | 'cache' | 'snapshot';
 
 export interface SnapshotResult {
   data: PortfolioSnapshot;

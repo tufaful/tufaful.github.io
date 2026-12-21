@@ -29,8 +29,9 @@ Fork or copy it to `<your-username>.github.io` and get a live, auto-updating por
 | **Live Profile README** | Switch between Bento Grid and your `<username>/<username>` README (`README.md`, `readme.md`, `Readme.md`, `README.MD`, or API fallback). |
 | **Safe GFM Rendering** | Parses GitHub-Flavored Markdown with `marked` + `DOMPurify`, relative asset/link resolution, and GitHub-style heading anchors. |
 | **Activity Timeline** | Chronological feed of recent releases, new repositories, and code pushes (deduplicated per repo/type/day). |
-| **Caching & Fallback** | 30-minute `localStorage` cache, rate-limit countdowns, raw CDN README reads, and offline snapshot support for the default owner. |
-| **Theme & Accessibility** | Persistent Dark (default) / Light modes, responsive mobile drawer, keyboard navigation, and `prefers-reduced-motion` support. |
+| **Zero-Limit `data.json`** | GitHub Actions pre-generates `dist/data.json` (profile, repos, languages, releases, commits & activity) every 6 hours so visitors avoid the 60/hr shared-IP API limit. |
+| **Caching & Fallback** | Prefers `data.json`, supports live **Refresh (↻)** + 30-minute `localStorage` cache, raw CDN README reads, and offline snapshot fallback. |
+| **Theme & Accessibility** | Dynamic System (`prefers-color-scheme`) / Light / Dark modes, responsive mobile drawer, keyboard navigation, and `prefers-reduced-motion` support. |
 | **README Auto-Updater** | Scheduled workflow (`.github/workflows/update-readme.yml`) refreshes `AUTO-PROJECTS`, `AUTO-ACTIVITY`, and `AUTO-UPDATED` markers every 6 hours. |
 
 ---
@@ -53,7 +54,7 @@ Go live in under 2 minutes with **zero code edits**:
 - Go to **Settings → Actions → General → Workflow permissions**, select **`Read and write permissions`**, and click **Save**.
 - Open the **Actions** tab *(if prompted, click **I understand my workflows, go ahead and enable them**)*.
 - Enable and run **both** workflows from the left sidebar:
-  1. **`Deploy Portfolio to GitHub Pages`** (`deploy.yml`) → **Run workflow** (`main`) — deploys your live site *(future pushes to `main` deploy automatically)*.
+  1. **`Deploy Portfolio to GitHub Pages`** (`deploy.yml`) → **Run workflow** (`main`) — builds the site + fresh `data.json` and deploys automatically on pushes and every 6 hours.
   2. **`Update Dynamic Profile README`** (`update-readme.yml`) → enable if disabled → **Run workflow** (`main`) — runs every 6 hours and safely skips if `README.md` has no `AUTO-PROJECTS` markers.
 
 ### Step 4 — Visit Your Live Portfolio
@@ -80,7 +81,9 @@ The active GitHub username is resolved in this priority order (`src/utils/github
 1. Verifies GitHub Pages is enabled with **Source: `GitHub Actions`** (fails fast with a direct Settings link if not).
 2. Checks out the repository and installs dependencies via `npm install --legacy-peer-deps` on Node.js 22.
 3. Builds `./dist` with `VITE_GITHUB_OWNER=${{ github.repository_owner }}` (rewriting static OpenGraph tags, generating `.nojekyll`, and splitting vendor bundles).
-4. Configures, uploads, and deploys `./dist` using `actions/configure-pages@v6`, `actions/upload-pages-artifact@v5`, and `actions/deploy-pages@v5`.
+4. Runs `scripts/generate-data.mjs` using the built-in `GITHUB_TOKEN` (1,000 req/hr limit) to write `./dist/data.json` with profile, repos, language maps, releases, commits, and recent activity (no extra commits to `main`).
+5. Configures, uploads, and deploys `./dist` using `actions/configure-pages@v6`, `actions/upload-pages-artifact@v5`, and `actions/deploy-pages@v5`.
+6. Re-runs automatically on every push to `main` and every 6 hours (`cron: '15 */6 * * *'`).
 
 </details>
 
@@ -95,7 +98,7 @@ The active GitHub username is resolved in this priority order (`src/utils/github
 | `Update Dynamic Profile README` cannot push | In **Settings → Actions → General → Workflow permissions**, enable **`Read and write permissions`** and save. |
 | Pages option missing or 404 | Confirm the repository is **Public** (Free plan) and named `<your-username>.github.io`. |
 | Profile README tab says not found | Ensure `<your-username>/<your-username>` is public and has a `README.md` / `readme.md`, then click **Refresh (↻)**. |
-| Newly edited repo/description not showing | Click the **Refresh (↻)** button next to the theme toggle to bypass the 30-minute `localStorage` cache. |
+| Newly edited repo/description not showing | Click **Refresh (↻)** next to the theme toggle for an immediate live check, or wait for the 6-hour scheduled deploy. |
 | Using a custom domain | Set it in **Settings → Pages → Custom domain** — `VITE_GITHUB_OWNER` is baked in at build time. |
 
 ---
@@ -124,6 +127,9 @@ The active GitHub username is resolved in this priority order (`src/utils/github
 ├── tsconfig.json                   # TypeScript config
 ├── vite.config.ts                  # Vite config, fork meta rewrite, .nojekyll & code splitting
 ├── scripts/
+│   ├── generate-data.mjs           # CLI generator writing build-time dist/data.json
+│   ├── generate-data-core.mjs      # Field trimming, filtering & concurrency helpers
+│   ├── generate-data-core.test.mjs # Unit tests for generate-data-core
 │   ├── update-readme.mjs           # CLI entry for marker-based README updates
 │   ├── update-readme-core.mjs      # Formatting, filtering, sanitization & marker helpers
 │   └── update-readme-core.test.mjs # Unit tests for update-readme-core
