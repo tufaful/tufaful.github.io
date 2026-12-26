@@ -1,9 +1,46 @@
+# Dependencies
 node_modules/
-build/
+.pnp
+.pnp.*
+
+# Build outputs
 dist/
+dist-ssr/
+build/
 coverage/
-.DS_Store
-*.log
-.env*
+server.js
+*.tsbuildinfo
+
+# Vite & tool caches
+.vite/
+.cache/
+.eslintcache
+
+# Environment & secrets
+.env
+.env.*
 !.env.example
+
+# Logs
+logs/
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+
+# Local / temporary files
+*.local
+*.swp
+*.swo
+*~
+
+# OS & editor files
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/*
+!.vscode/extensions.json
+
+# AI Studio temporary attachments
 public/assets/aistudio/

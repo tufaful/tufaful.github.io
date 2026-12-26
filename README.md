@@ -130,9 +130,9 @@ The active GitHub username is resolved in this priority order (`src/utils/github
 ├── package.json                    # Dependencies & scripts
 ├── tsconfig.json                   # TypeScript config
 ├── vite.config.ts                  # Vite config, fork SEO/sitemap/robots generation & .nojekyll
+├── sitemap.xml                     # Sitemap for search indexing (auto-scoped on build)
 ├── public/
 │   ├── robots.txt                  # Search engine crawl rules + sitemap pointer
-│   ├── sitemap.xml                 # Sitemap for search indexing (auto-scoped on build)
 │   └── googlef8c85b2cab01a2c8.html # Google Search Console site verification file
 ├── scripts/
 │   ├── generate-data.mjs           # CLI generator writing build-time dist/data.json
