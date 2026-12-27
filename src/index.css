@@ -12,6 +12,10 @@
     font-feature-settings: "cv02", "cv03", "cv04", "cv11";
   }
 
+  .dark body {
+    letter-spacing: 0.005em;
+  }
+
   h1,
   h2,
   h3,
@@ -23,6 +27,19 @@
   .tabular-nums {
     font-variant-numeric: tabular-nums;
   }
+}
+
+.swiss-grid-bg {
+  background-image:
+    linear-gradient(to right, rgba(24, 24, 27, 0.035) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(24, 24, 27, 0.035) 1px, transparent 1px);
+  background-size: 64px 64px;
+}
+
+.dark .swiss-grid-bg {
+  background-image:
+    linear-gradient(to right, rgba(255, 255, 255, 0.03) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(255, 255, 255, 0.03) 1px, transparent 1px);
 }
 
 /* Live rendered GitHub Markdown prose (light + dark aware, zero !important hacks) */

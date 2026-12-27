@@ -1,10 +1,13 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { MotionConfig } from 'motion/react';
 import { TopBar } from './components/TopBar';
 import { HeroSection } from './components/HeroSection';
+import { CapabilitiesSection } from './components/CapabilitiesSection';
 import { ProjectBento } from './components/ProjectBento';
 import { ActivitySection } from './components/ActivitySection';
 import { FooterSection } from './components/FooterSection';
 import { RepoInspectorModal } from './components/RepoInspectorModal';
+import { ProfileReadmeModal } from './components/ProfileReadmeModal';
 import type {
   GitHubRepo,
   PortfolioSnapshot,
@@ -13,7 +16,6 @@ import type {
   SortMode,
   ThemeMode,
   ThemePreference,
-  ViewMode,
 } from './types/github';
 import { fetchAllRepoLanguages, fetchPortfolioSnapshot, GITHUB_OWNER } from './utils/githubApi';
 import { filterEligibleRepos, formatActivityFeed, safeExternalUrl } from './utils/githubLogic';
@@ -46,6 +48,10 @@ function getRepoSlugFromHash(): string | null {
   return match ? decodeURIComponent(match[1]) : null;
 }
 
+function getIsProfileHash(): boolean {
+  return (window.location.hash || '') === '#/profile';
+}
+
 export function App() {
   const [themePreference, setThemePreference] = useState<ThemePreference>(getInitialThemePreference);
   const [systemDark, setSystemDark] = useState<boolean>(getSystemPrefersDark);
@@ -62,7 +68,7 @@ export function App() {
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedLanguage, setSelectedLanguage] = useState('All');
   const [sortMode, setSortMode] = useState<SortMode>('stars');
-  const [viewMode, setViewMode] = useState<ViewMode>('bento');
+  const [profileModalOpen, setProfileModalOpen] = useState<boolean>(getIsProfileHash);
   const [inspectedRepoName, setInspectedRepoName] = useState<string | null>(getRepoSlugFromHash);
 
   const theme: ThemeMode =
@@ -154,10 +160,11 @@ export function App() {
     loadPortfolio(false);
   }, [loadPortfolio]);
 
-  // Sync modal with URL hash for shareable links & back button
+  // Sync modals with URL hash for shareable links & back button
   useEffect(() => {
     const handleHashChange = () => {
       setInspectedRepoName(getRepoSlugFromHash());
+      setProfileModalOpen(getIsProfileHash());
     };
     window.addEventListener('hashchange', handleHashChange);
     return () => window.removeEventListener('hashchange', handleHashChange);
@@ -168,10 +175,11 @@ export function App() {
     const handleKeyDown = (event: KeyboardEvent) => {
       if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k') {
         event.preventDefault();
-        setViewMode('bento');
+        setProfileModalOpen(false);
         requestAnimationFrame(() => {
           const input = document.getElementById('repo-search') as HTMLInputElement | null;
-          input?.focus();
+          input?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+          input?.focus({ preventScroll: true });
           input?.select();
         });
       }
@@ -211,15 +219,25 @@ export function App() {
   }, []);
 
   const handleNavigateProjects = useCallback(() => {
-    setViewMode('bento');
+    setProfileModalOpen(false);
+    if (window.location.hash === '#/profile') {
+      window.history.replaceState(null, '', window.location.pathname + window.location.search);
+    }
     const target = document.getElementById('projects');
     target?.scrollIntoView({ behavior: 'smooth', block: 'start' });
   }, []);
 
   const handleNavigateProfile = useCallback(() => {
-    setViewMode('readme');
-    const target = document.getElementById('projects');
-    target?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    setInspectedRepoName(null);
+    window.location.hash = '#/profile';
+    setProfileModalOpen(true);
+  }, []);
+
+  const handleCloseProfileModal = useCallback(() => {
+    setProfileModalOpen(false);
+    if (window.location.hash === '#/profile') {
+      window.history.replaceState(null, '', window.location.pathname + window.location.search);
+    }
   }, []);
 
   const displayName = snapshot?.profile?.name?.trim() || snapshot?.profile?.login || GITHUB_OWNER;
@@ -299,7 +317,11 @@ export function App() {
     if (jsonLdEl) {
       const sameAs = Array.from(
         new Set(
-          [githubUrl, safeExternalUrl(snapshot?.profile?.blog)].filter((u): u is string => Boolean(u))
+          [
+            githubUrl,
+            IS_DEFAULT_OWNER ? 'https://www.linkedin.com/in/tufaful/' : null,
+            safeExternalUrl(snapshot?.profile?.blog),
+          ].filter((u): u is string => Boolean(u))
         )
       );
       const hasPart = eligibleRepos.slice(0, 10).map((repo) => ({
@@ -339,17 +361,27 @@ export function App() {
   ]);
 
   return (
-    <div className="min-h-screen bg-zinc-50 text-zinc-900 transition-colors duration-200 dark:bg-zinc-950 dark:text-zinc-100">
-      <TopBar
-        displayName={displayName}
-        onNavigateProjects={handleNavigateProjects}
-        onNavigateProfile={handleNavigateProfile}
-      />
+    <MotionConfig reducedMotion="user">
+      <div className="min-h-screen bg-white text-zinc-900 transition-colors duration-200 dark:bg-zinc-950 dark:text-zinc-100">
+        <TopBar
+          displayName={displayName}
+          theme={theme}
+          themePreference={themePreference}
+          onToggleTheme={handleToggleTheme}
+          onNavigateProjects={handleNavigateProjects}
+          onNavigateProfile={handleNavigateProfile}
+        />
 
-      <main>
-        <HeroSection profile={snapshot?.profile ?? null} onExploreProjects={handleNavigateProjects} />
+        <main>
+          <HeroSection
+            profile={snapshot?.profile ?? null}
+            repoCount={eligibleRepos.length}
+            onExploreProjects={handleNavigateProjects}
+          />
 
-        <ProjectBento
+          <CapabilitiesSection />
+
+          <ProjectBento
           repos={eligibleRepos}
           repoLanguageMaps={repoLanguageMaps}
           loading={loading && !snapshot}
@@ -366,11 +398,6 @@ export function App() {
           onLanguageChange={setSelectedLanguage}
           sortMode={sortMode}
           onSortChange={setSortMode}
-          viewMode={viewMode}
-          onViewModeChange={setViewMode}
-          theme={theme}
-          themePreference={themePreference}
-          onToggleTheme={handleToggleTheme}
           onRefresh={() => loadPortfolio(true)}
           onSelectRepo={handleSelectRepo}
         />
@@ -380,12 +407,15 @@ export function App() {
 
       <FooterSection profile={snapshot?.profile ?? null} />
 
-      <RepoInspectorModal
-        repo={inspectedRepo}
-        prefetchedLanguageMap={inspectedRepo ? repoLanguageMaps[inspectedRepo.name] : undefined}
-        onClose={handleCloseInspector}
-      />
-    </div>
+        <RepoInspectorModal
+          repo={inspectedRepo}
+          prefetchedLanguageMap={inspectedRepo ? repoLanguageMaps[inspectedRepo.name] : undefined}
+          onClose={handleCloseInspector}
+        />
+
+        <ProfileReadmeModal open={profileModalOpen} onClose={handleCloseProfileModal} />
+      </div>
+    </MotionConfig>
   );
 }
 

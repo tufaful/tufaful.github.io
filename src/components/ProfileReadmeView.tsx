@@ -3,7 +3,11 @@ import { ExternalLink, RefreshCw } from 'lucide-react';
 import { fetchRepoReadmeWithMeta, GITHUB_OWNER } from '../utils/githubApi';
 import { renderSafeReadmeHtml } from '../utils/markdown';
 
-export const ProfileReadmeView: React.FC = () => {
+interface ProfileReadmeViewProps {
+  embedded?: boolean;
+}
+
+export const ProfileReadmeView: React.FC<ProfileReadmeViewProps> = ({ embedded = false }) => {
   const [markdown, setMarkdown] = useState<string | null>(null);
   const [readmeBranch, setReadmeBranch] = useState<string>('main');
   const [readmeFilename, setReadmeFilename] = useState<string>('README.md');
@@ -45,23 +49,31 @@ export const ProfileReadmeView: React.FC = () => {
     : '';
 
   return (
-    <div className="rounded-2xl border border-zinc-200 bg-white dark:border-zinc-800 dark:bg-zinc-900/50">
-      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-zinc-200 px-5 py-3.5 sm:px-7 dark:border-zinc-800">
-        <p className="font-mono text-xs text-zinc-600 dark:text-zinc-400">
-          {GITHUB_OWNER}/{GITHUB_OWNER} · {readmeFilename}
-        </p>
-        <a
-          href={`https://github.com/${encodeURIComponent(GITHUB_OWNER)}/${encodeURIComponent(GITHUB_OWNER)}`}
-          target="_blank"
-          rel="noopener noreferrer"
-          className="inline-flex items-center gap-1.5 text-xs font-medium text-blue-600 transition-colors hover:text-blue-500 dark:text-blue-400 dark:hover:text-blue-300"
-        >
-          <span>View source on GitHub</span>
-          <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
-        </a>
-      </div>
+    <div
+      className={
+        embedded
+          ? ''
+          : 'rounded-2xl border border-zinc-200 bg-white dark:border-zinc-800 dark:bg-zinc-900/50'
+      }
+    >
+      {!embedded && (
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-zinc-200 px-5 py-3.5 sm:px-7 dark:border-zinc-800">
+          <p className="font-mono text-xs text-zinc-600 dark:text-zinc-400">
+            {GITHUB_OWNER}/{GITHUB_OWNER} · {readmeFilename}
+          </p>
+          <a
+            href={`https://github.com/${encodeURIComponent(GITHUB_OWNER)}/${encodeURIComponent(GITHUB_OWNER)}`}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="inline-flex items-center gap-1.5 text-xs font-medium text-blue-600 transition-colors hover:text-blue-500 dark:text-blue-400 dark:hover:text-blue-300"
+          >
+            <span>View source on GitHub</span>
+            <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
+          </a>
+        </div>
+      )}
 
-      <div className="p-5 sm:p-8 lg:p-10">
+      <div className={embedded ? '' : 'p-5 sm:p-8 lg:p-10'}>
         {loading && (
           <div className="space-y-4" aria-busy="true" aria-label="Loading profile README">
             <div className="h-8 w-2/3 animate-pulse rounded-lg bg-zinc-200 dark:bg-zinc-800" />

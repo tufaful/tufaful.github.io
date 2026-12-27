@@ -76,7 +76,7 @@ npx tsx --test src/utils/*.test.ts
 npm run build
 ```
 
-See `.env.example` for optional environment variables (`VITE_GITHUB_OWNER`, `GITHUB_OWNER`, `GITHUB_TOKEN`, `DATA_OUTPUT_PATH`, `README_PATH`).
+Optional environment variables supported by build/update scripts: `VITE_GITHUB_OWNER`, `GITHUB_OWNER`, `GITHUB_TOKEN`, `DATA_OUTPUT_PATH`, and `README_PATH`.
 
 ---
 
@@ -140,7 +140,6 @@ The active GitHub username is resolved in this priority order (`src/utils/github
 ├── .github/workflows/
 │   ├── deploy.yml                  # Manual GitHub Pages pre-check, build & deploy
 │   └── update-readme.yml           # Manual README marker updater
-├── .env.example                    # Optional environment variable reference
 ├── README.md                       # Live portfolio site overview & project showcase
 ├── DEPLOYMENT.md                   # This installation, fork & troubleshooting guide
 ├── sitemap.xml                     # Root sitemap (regenerated with lastmod in dist/ on build)
